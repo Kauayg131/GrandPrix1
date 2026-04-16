@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AR Sentinel – Visão Blindada</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-void: #050a07;
+    --bg-deep: #080f0a;
+    --bg-panel: #0c1510;
+    --bg-card: #0f1a12;
+    --bg-hover: #142019;
+    --green-dim: #1a4d2a;
+    --green-mid: #22703a;
+    --green-main: #2ecc71;
+    --green-bright: #39ff87;
+    --green-glow: rgba(46,204,113,0.15);
+    --green-pulse: rgba(57,255,135,0.08);
+    --gray-dark: #1a1f1c;
+    --gray-mid: #2a332d;
+    --gray-text: #6b8a73;
+    --gray-light: #9ab5a1;
+    --white-dim: #c8dece;
+    --white-main: #e8f5ec;
+    --red-alert: #ff4757;
+    --yellow-warn: #ffa502;
+    --blue-info: #1e90ff;
+    --border: rgba(46,204,113,0.12);
+    --border-active: rgba(46,204,113,0.4);
+    --font-display: 'Orbitron', monospace;
+    --font-ui: 'Rajdhani', sans-serif;
+    --font-mono: 'Share Tech Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-ui);
+    background: var(--bg-void);
+    color: var(--white-dim);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  /* ─── SCROLLBAR ─────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg-deep); }
+  ::-webkit-scrollbar-thumb { background: var(--green-dim); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--green-main); }
+
+  /* ─── BACKGROUND GRID ───────────────────── */
+  .grid-bg {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(46,204,113,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(46,204,113,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .scan-line {
+    position: fixed; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--green-main), transparent);
+    z-index: 1; animation: scanAnim 8s linear infinite; opacity: 0.3;
+  }
+  @keyframes scanAnim { 0%{top:-10px} 100%{top:100vh} }
+
+  /* ─── PAGES ─────────────────────────────── */
+  .page { position: fixed; inset: 0; z-index: 10; transition: opacity 0.6s ease, transform 0.6s ease; }
+  .page.hidden { opacity: 0; pointer-events: none; transform: scale(0.98); }
+  .page.active { opacity: 1; pointer-events: all; transform: scale(1); }
+
+  /* ══════════════════════════════════════════
+     HOME PAGE
+  ══════════════════════════════════════════ */
+  #home {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: 100vh; padding: 2rem; text-align: center;
+    background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(46,204,113,0.05) 0%, transparent 70%);
+  }
+
+  .home-logo {
+    width: 80px; height: 80px; margin-bottom: 2rem;
+    position: relative;
+  }
+  .home-logo svg { width: 100%; height: 100%; }
+
+  .home-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(46,204,113,0.08); border: 1px solid var(--border);
+    padding: 6px 16px; border-radius: 2px;
+    font-family: var(--font-mono); font-size: 0.7rem;
+    color: var(--green-main); letter-spacing: 0.15em;
+    margin-bottom: 2rem; animation: fadeInUp 0.8s ease both;
+  }
+  .badge-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green-main); animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .home-title {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 5vw, 4rem);
+    font-weight: 900; letter-spacing: 0.05em;
+    color: var(--white-main);
+    text-shadow: 0 0 40px rgba(46,204,113,0.3);
+    animation: fadeInUp 0.8s 0.1s ease both;
+    line-height: 1.1;
+    margin-bottom: 0.5rem;
+  }
+  .home-title span { color: var(--green-main); }
+
+  .home-subtitle-tag {
+    font-family: var(--font-display); font-size: 0.85rem;
+    color: var(--gray-text); letter-spacing: 0.3em;
+    margin-bottom: 1.5rem; animation: fadeInUp 0.8s 0.2s ease both;
+  }
+
+  .home-desc {
+    max-width: 560px; font-size: 1.1rem; font-weight: 300;
+    color: var(--gray-light); line-height: 1.7;
+    margin-bottom: 3rem; animation: fadeInUp 0.8s 0.3s ease both;
+  }
+
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 12px;
+    background: transparent; border: 1px solid var(--green-main);
+    color: var(--green-main); font-family: var(--font-display);
+    font-size: 0.8rem; font-weight: 700; letter-spacing: 0.2em;
+    padding: 14px 40px; cursor: pointer; position: relative;
+    overflow: hidden; transition: all 0.3s ease;
+    animation: fadeInUp 0.8s 0.4s ease both;
+    text-transform: uppercase;
+  }
+  .btn-primary::before {
+    content: ''; position: absolute; inset: 0;
+    background: var(--green-main); transform: translateX(-101%);
+    transition: transform 0.3s ease;
+  }
+  .btn-primary:hover::before { transform: translateX(0); }
+  .btn-primary:hover { color: var(--bg-void); box-shadow: 0 0 30px rgba(46,204,113,0.4); }
+  .btn-primary span { position: relative; z-index: 1; }
+  .btn-arrow { position: relative; z-index: 1; font-size: 1.2rem; transition: transform 0.3s ease; }
+  .btn-primary:hover .btn-arrow { transform: translateX(6px); }
+
+  .home-stats {
+    display: flex; gap: 3rem; margin-top: 4rem;
+    animation: fadeInUp 0.8s 0.5s ease both;
+  }
+  .stat-item { text-align: center; }
+  .stat-value {
+    font-family: var(--font-display); font-size: 1.6rem;
+    color: var(--green-main); font-weight: 700;
+  }
+  .stat-label { font-size: 0.75rem; color: var(--gray-text); letter-spacing: 0.1em; margin-top: 4px; }
+
+  .corner-decor {
+    position: absolute; width: 60px; height: 60px;
+    opacity: 0.4;
+  }
+  .corner-decor.tl { top: 2rem; left: 2rem; border-top: 2px solid var(--green-main); border-left: 2px solid var(--green-main); }
+  .corner-decor.tr { top: 2rem; right: 2rem; border-top: 2px solid var(--green-main); border-right: 2px solid var(--green-main); }
+  .corner-decor.bl { bottom: 2rem; left: 2rem; border-bottom: 2px solid var(--green-main); border-left: 2px solid var(--green-main); }
+  .corner-decor.br { bottom: 2rem; right: 2rem; border-bottom: 2px solid var(--green-main); border-right: 2px solid var(--green-main); }
+
+  @keyframes fadeInUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ══════════════════════════════════════════
+     DASHBOARD PAGE
+  ══════════════════════════════════════════ */
+  #dashboard {
+    display: flex; height: 100vh; overflow: hidden;
+  }
+
+  /* ─── SIDEBAR ───────────────────────────── */
+  .sidebar {
+    width: 240px; flex-shrink: 0;
+    background: var(--bg-deep);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    position: relative; z-index: 20;
+    transition: width 0.3s ease;
+  }
+
+  .sidebar-brand {
+    padding: 1.5rem 1.2rem; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand-icon {
+    width: 32px; height: 32px; flex-shrink: 0;
+  }
+  .brand-text { overflow: hidden; }
+  .brand-name {
+    font-family: var(--font-display); font-size: 0.75rem;
+    color: var(--green-main); font-weight: 700; letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+  .brand-sub {
+    font-family: var(--font-mono); font-size: 0.55rem;
+    color: var(--gray-text); letter-spacing: 0.15em;
+    white-space: nowrap;
+  }
+
+  .sidebar-status {
+    padding: 0.8rem 1.2rem; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--font-mono); font-size: 0.65rem; color: var(--green-main);
+  }
+
+  .sidebar-nav { flex: 1; padding: 0.8rem 0; overflow-y: auto; }
+
+  .nav-section {
+    padding: 0.5rem 1.2rem 0.3rem;
+    font-family: var(--font-mono); font-size: 0.55rem;
+    color: var(--gray-text); letter-spacing: 0.2em; text-transform: uppercase;
+  }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 0.6rem 1.2rem; cursor: pointer;
+    transition: all 0.2s ease; position: relative;
+    font-size: 0.9rem; font-weight: 500; color: var(--gray-light);
+    border-left: 2px solid transparent;
+  }
+  .nav-item::after {
+    content: ''; position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+    width: 0; height: 0; transition: all 0.2s ease;
+    background: var(--green-glow);
+  }
+  .nav-item:hover { color: var(--white-main); background: var(--green-pulse); }
+  .nav-item.active {
+    color: var(--green-main); background: var(--green-pulse);
+    border-left-color: var(--green-main);
+  }
+  .nav-icon { width: 16px; text-align: center; font-size: 0.85rem; flex-shrink: 0; }
+
+  .sidebar-footer {
+    padding: 1rem 1.2rem; border-top: 1px solid var(--border);
+    font-family: var(--font-mono); font-size: 0.6rem; color: var(--gray-text);
+  }
+
+  /* ─── MAIN CONTENT ──────────────────────── */
+  .main-area {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  .topbar {
+    height: 56px; background: var(--bg-deep);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center;
+    padding: 0 1.5rem; gap: 1rem; flex-shrink: 0;
+  }
+
+  .topbar-title {
+    font-family: var(--font-display); font-size: 0.8rem;
+    color: var(--white-dim); font-weight: 700; letter-spacing: 0.1em;
+    flex: 1;
+  }
+
+  .topbar-actions { display: flex; align-items: center; gap: 1rem; }
+
+  .topbar-time {
+    font-family: var(--font-mono); font-size: 0.75rem; color: var(--green-main);
+  }
+
+  .topbar-alert {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 12px; background: rgba(46,204,113,0.08);
+    border: 1px solid var(--border); border-radius: 2px;
+    font-family: var(--font-mono); font-size: 0.65rem; color: var(--green-main);
+  }
+
+  .btn-back {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--gray-text); font-family: var(--font-mono); font-size: 0.65rem;
+    padding: 5px 12px; cursor: pointer; letter-spacing: 0.1em;
+    transition: all 0.2s ease;
+  }
+  .btn-back:hover { border-color: var(--green-main); color: var(--green-main); }
+
+  .content-area {
+    flex: 1; overflow-y: auto; padding: 1.5rem;
+  }
+
+  /* ─── PANELS ────────────────────────────── */
+  .panel {
+    display: none; animation: panelIn 0.4s ease;
+  }
+  .panel.active { display: block; }
+  @keyframes panelIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ─── CARDS ─────────────────────────────── */
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+  .card-grid-2 { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .card-grid-3 { grid-template-columns: repeat(3, 1fr); }
+
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 1.2rem; position: relative; overflow: hidden;
+    transition: all 0.25s ease;
+    animation: cardIn 0.5s ease both;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 2px; background: linear-gradient(90deg, transparent, var(--green-mid), transparent);
+    transform: scaleX(0); transition: transform 0.3s ease;
+  }
+  .card:hover { border-color: var(--border-active); background: var(--bg-hover); transform: translateY(-2px); }
+  .card:hover::before { transform: scaleX(1); }
+  .card:nth-child(1){animation-delay:0.05s} .card:nth-child(2){animation-delay:0.1s}
+  .card:nth-child(3){animation-delay:0.15s} .card:nth-child(4){animation-delay:0.2s}
+  @keyframes cardIn { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+  .card-label { font-family: var(--font-mono); font-size: 0.6rem; color: var(--gray-text); letter-spacing: 0.15em; margin-bottom: 0.8rem; }
+  .card-value { font-family: var(--font-display); font-size: 1.8rem; color: var(--green-main); font-weight: 700; line-height: 1; }
+  .card-sub { font-size: 0.75rem; color: var(--gray-text); margin-top: 0.4rem; }
+  .card-icon { position: absolute; bottom: 1rem; right: 1rem; font-size: 1.5rem; opacity: 0.15; }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 2px;
+    font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.1em;
+  }
+  .status-badge.online { background: rgba(46,204,113,0.1); color: var(--green-main); border: 1px solid rgba(46,204,113,0.3); }
+  .status-badge.warning { background: rgba(255,165,2,0.1); color: var(--yellow-warn); border: 1px solid rgba(255,165,2,0.3); }
+  .status-badge.error { background: rgba(255,71,87,0.1); color: var(--red-alert); border: 1px solid rgba(255,71,87,0.3); }
+
+  .zero-trust-banner {
+    background: var(--bg-card); border: 1px solid var(--border-active);
+    border-left: 3px solid var(--green-main);
+    padding: 1rem 1.5rem; display: flex; align-items: center; gap: 1rem;
+    font-family: var(--font-mono); font-size: 0.8rem; color: var(--green-main);
+    margin-bottom: 1.5rem;
+  }
+
+  /* ─── SECTION HEADER ────────────────────── */
+  .section-header {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 1.2rem;
+  }
+  .section-header h2 {
+    font-family: var(--font-display); font-size: 0.9rem;
+    color: var(--white-dim); font-weight: 700; letter-spacing: 0.15em;
+  }
+  .section-line { flex: 1; height: 1px; background: var(--border); }
+
+  /* ─── FLOW DIAGRAM ──────────────────────── */
+  .flow-diagram {
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 2rem; margin-bottom: 1.5rem; overflow: hidden;
+  }
+  .flow-nodes {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0; flex-wrap: nowrap;
+  }
+  .flow-node {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    flex-shrink: 0;
+  }
+  .flow-box {
+    background: var(--bg-panel); border: 1px solid var(--border);
+    padding: 0.8rem 1rem; text-align: center; min-width: 90px;
+    transition: all 0.3s ease; position: relative;
+  }
+  .flow-box:hover { border-color: var(--green-main); box-shadow: 0 0 20px var(--green-glow); }
+  .flow-box-icon { font-size: 1.2rem; margin-bottom: 4px; }
+  .flow-box-label { font-family: var(--font-mono); font-size: 0.62rem; color: var(--green-main); letter-spacing: 0.05em; }
+  .flow-box-sub { font-size: 0.6rem; color: var(--gray-text); margin-top: 2px; }
+
+  .flow-arrow {
+    display: flex; align-items: center; padding: 0 4px; flex-shrink: 0;
+    width: 50px;
+  }
+  .flow-arrow-line {
+    position: relative; width: 100%; height: 2px;
+    background: var(--green-dim); overflow: hidden;
+  }
+  .flow-arrow-line::after {
+    content: ''; position: absolute; top: 0; left: -50%;
+    width: 50%; height: 100%;
+    background: linear-gradient(90deg, transparent, var(--green-main));
+    animation: flowAnim 1.5s linear infinite;
+  }
+  @keyframes flowAnim { 0%{left:-50%} 100%{left:100%} }
+  .arrow-head { color: var(--green-main); font-size: 0.8rem; margin-left: -2px; }
+
+  .flow-desc {
+    background: rgba(46,204,113,0.04); border: 1px solid var(--border);
+    padding: 1rem 1.2rem; font-size: 0.85rem; color: var(--gray-light);
+    line-height: 1.6; margin-top: 1.5rem;
+  }
+  .flow-desc strong { color: var(--green-main); }
+
+  /* ─── SECURITY CARDS ────────────────────── */
+  .sec-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 1.2rem; display: flex; align-items: center; gap: 1rem;
+    transition: all 0.25s ease; cursor: default;
+  }
+  .sec-card:hover {
+    border-color: var(--green-main);
+    box-shadow: 0 0 20px var(--green-glow);
+    background: var(--bg-hover);
+  }
+  .sec-icon {
+    width: 40px; height: 40px; border-radius: 2px;
+    background: rgba(46,204,113,0.1); border: 1px solid rgba(46,204,113,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; flex-shrink: 0;
+    transition: all 0.25s ease;
+  }
+  .sec-card:hover .sec-icon { background: rgba(46,204,113,0.2); box-shadow: 0 0 15px var(--green-glow); }
+  .sec-info { flex: 1; }
+  .sec-name { font-size: 0.95rem; font-weight: 600; color: var(--white-dim); margin-bottom: 3px; }
+  .sec-desc { font-size: 0.75rem; color: var(--gray-text); }
+  .sec-status { flex-shrink: 0; }
+
+  /* ─── AI NOTIFICATIONS ──────────────────── */
+  .ai-notification {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-left: 3px solid var(--green-main);
+    padding: 1rem 1.2rem; display: flex; align-items: flex-start; gap: 1rem;
+    animation: notifIn 0.5s ease both;
+    transition: all 0.2s ease;
+  }
+  .ai-notification:hover { border-color: var(--border-active); background: var(--bg-hover); }
+  .ai-notification.blocked { border-left-color: var(--red-alert); }
+  .ai-notification.warning { border-left-color: var(--yellow-warn); }
+  @keyframes notifIn { from{opacity:0;transform:translateX(-20px)} to{opacity:1;transform:translateX(0)} }
+  .ai-notif-icon { font-size: 1.2rem; flex-shrink: 0; margin-top: 2px; }
+  .ai-notif-title { font-size: 0.9rem; font-weight: 600; color: var(--white-dim); }
+  .ai-notif-detail { font-family: var(--font-mono); font-size: 0.7rem; color: var(--gray-text); margin-top: 4px; }
+  .ai-notif-time { font-family: var(--font-mono); font-size: 0.65rem; color: var(--gray-text); margin-left: auto; flex-shrink: 0; }
+
+  /* ─── NETWORK ───────────────────────────── */
+  .net-item {
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 1rem 1.2rem; display: flex; align-items: center; gap: 1rem;
+    transition: all 0.2s ease;
+  }
+  .net-item:hover { border-color: var(--border-active); }
+  .net-indicator { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .net-indicator.active { background: var(--green-main); animation: pulse 2s infinite; }
+  .net-indicator.secure { background: var(--blue-info); animation: pulse 2s 0.3s infinite; }
+  .net-indicator.encrypted { background: var(--yellow-warn); animation: pulse 2s 0.6s infinite; }
+  .net-label { flex: 1; font-size: 0.9rem; color: var(--white-dim); }
+  .net-value { font-family: var(--font-mono); font-size: 0.75rem; color: var(--green-main); }
+  .net-activity {
+    width: 80px; height: 24px; position: relative; overflow: hidden;
+  }
+  .net-wave {
+    position: absolute; bottom: 0;
+    display: flex; align-items: flex-end; gap: 2px;
+  }
+  .net-bar {
+    width: 4px; background: var(--green-mid); border-radius: 1px;
+    animation: barWave 1.5s ease-in-out infinite;
+  }
+
+  /* ─── LOGS ──────────────────────────────── */
+  .log-entry {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 0.7rem 1rem; border-bottom: 1px solid rgba(46,204,113,0.05);
+    font-family: var(--font-mono); font-size: 0.72rem;
+    animation: logIn 0.4s ease both; transition: background 0.2s;
+  }
+  .log-entry:hover { background: var(--green-pulse); }
+  @keyframes logIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
+  .log-time { color: var(--gray-text); width: 55px; flex-shrink: 0; }
+  .log-level { width: 50px; flex-shrink: 0; }
+  .log-level.info { color: var(--green-main); }
+  .log-level.warn { color: var(--yellow-warn); }
+  .log-level.auth { color: var(--blue-info); }
+  .log-msg { flex: 1; color: var(--white-dim); }
+  .log-source { color: var(--gray-text); }
+
+  .log-container {
+    background: var(--bg-card); border: 1px solid var(--border); overflow: hidden;
+  }
+  .log-header {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 0.7rem 1rem; border-bottom: 1px solid var(--border);
+    background: var(--bg-deep);
+  }
+  .log-header-title { font-family: var(--font-mono); font-size: 0.65rem; color: var(--green-main); letter-spacing: 0.1em; }
+  .live-badge {
+    display: flex; align-items: center; gap: 5px;
+    font-family: var(--font-mono); font-size: 0.6rem; color: var(--green-main);
+    background: rgba(46,204,113,0.08); padding: 2px 8px;
+    border: 1px solid rgba(46,204,113,0.2); margin-left: auto;
+  }
+  .log-body { max-height: 360px; overflow-y: auto; }
+
+  /* ─── SETTINGS ──────────────────────────── */
+  .settings-section { margin-bottom: 2rem; }
+  .settings-title {
+    font-family: var(--font-mono); font-size: 0.65rem; color: var(--gray-text);
+    letter-spacing: 0.2em; text-transform: uppercase;
+    padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);
+    margin-bottom: 1rem;
+  }
+
+  .permission-item {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 0.8rem 1rem; background: var(--bg-card);
+    border: 1px solid var(--border); margin-bottom: 0.5rem;
+    transition: all 0.2s ease;
+  }
+  .permission-item:hover { border-color: var(--border-active); }
+  .perm-label { flex: 1; font-size: 0.9rem; color: var(--white-dim); }
+  .perm-desc { font-size: 0.75rem; color: var(--gray-text); }
+
+  .toggle {
+    width: 44px; height: 22px; background: var(--gray-dark);
+    border-radius: 11px; position: relative; cursor: pointer;
+    border: 1px solid var(--gray-mid); transition: all 0.3s ease; flex-shrink: 0;
+  }
+  .toggle.on { background: rgba(46,204,113,0.2); border-color: var(--green-main); }
+  .toggle::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--gray-mid); transition: all 0.3s ease;
+  }
+  .toggle.on::after { transform: translateX(22px); background: var(--green-main); }
+
+  .sec-level {
+    display: flex; gap: 0.5rem; margin-top: 0.8rem;
+  }
+  .level-btn {
+    flex: 1; padding: 0.6rem; background: var(--bg-card);
+    border: 1px solid var(--border); cursor: pointer; font-family: var(--font-mono);
+    font-size: 0.7rem; color: var(--gray-text); letter-spacing: 0.1em;
+    transition: all 0.2s ease; text-align: center;
+  }
+  .level-btn:hover { border-color: var(--border-active); color: var(--white-dim); }
+  .level-btn.active-low { background: rgba(255,165,2,0.1); border-color: var(--yellow-warn); color: var(--yellow-warn); }
+  .level-btn.active-med { background: rgba(30,144,255,0.1); border-color: var(--blue-info); color: var(--blue-info); }
+  .level-btn.active-high { background: rgba(46,204,113,0.1); border-color: var(--green-main); color: var(--green-main); }
+
+  .module-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.5rem; }
+  .module-item {
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 0.8rem 1rem; display: flex; align-items: center; gap: 0.8rem;
+    cursor: pointer; transition: all 0.2s ease;
+  }
+  .module-item:hover { border-color: var(--border-active); }
+  .module-name { flex: 1; font-size: 0.85rem; color: var(--white-dim); }
+  .module-tag { font-family: var(--font-mono); font-size: 0.6rem; color: var(--gray-text); }
+
+  /* ─── GAPS ──────────────────────────────── */
+  .gap-sm { margin-bottom: 0.5rem; }
+  .gap-md { margin-bottom: 1rem; }
+  .gap-lg { margin-bottom: 1.5rem; }
+  .grid-gap { display: grid; gap: 0.5rem; }
+
+  /* ─── RESPONSIVE ────────────────────────── */
+  @media(max-width:768px){
+    .sidebar { width: 56px; }
+    .brand-text,.nav-item span,.sidebar-footer,.sidebar-status span { display: none; }
+    .nav-item { justify-content: center; padding: 0.8rem; }
+    .card-grid-3 { grid-template-columns: 1fr; }
+    .flow-nodes { flex-wrap: wrap; gap: 0.5rem; }
+    .flow-arrow { display: none; }
+    .home-stats { gap: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="scan-line"></div>
+
+<!-- ═══════════════════════════════════════════════
+     HOME PAGE
+════════════════════════════════════════════════ -->
+<div id="home" class="page active">
+  <div class="corner-decor tl"></div>
+  <div class="corner-decor tr"></div>
+  <div class="corner-decor bl"></div>
+  <div class="corner-decor br"></div>
+
+  <div class="home-logo">
+    <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="40,4 76,22 76,58 40,76 4,58 4,22" stroke="#2ecc71" stroke-width="1.5" fill="rgba(46,204,113,0.06)"/>
+      <circle cx="40" cy="40" r="14" stroke="#2ecc71" stroke-width="1.5" fill="rgba(46,204,113,0.08)" stroke-dasharray="4 2"/>
+      <circle cx="40" cy="40" r="5" fill="#2ecc71"/>
+      <line x1="40" y1="26" x2="40" y2="34" stroke="#2ecc71" stroke-width="1.5"/>
+      <line x1="40" y1="46" x2="40" y2="54" stroke="#2ecc71" stroke-width="1.5"/>
+      <line x1="26" y1="40" x2="34" y2="40" stroke="#2ecc71" stroke-width="1.5"/>
+      <line x1="46" y1="40" x2="54" y2="40" stroke="#2ecc71" stroke-width="1.5"/>
+      <circle cx="40" cy="40" r="22" stroke="rgba(46,204,113,0.25)" stroke-width="1" fill="none"/>
+    </svg>
+  </div>
+
+  <div class="home-badge"><span class="badge-dot"></span>SISTEMA ATIVO · ZERO TRUST HABILITADO</div>
+
+  <h1 class="home-title">AR <span>Sentinel</span></h1>
+  <div class="home-subtitle-tag">VISÃO BLINDADA</div>
+
+  <p class="home-desc">
+    Plataforma de segurança avançada para óculos de realidade aumentada em redes abertas. Protege dados, identidades e conexões com criptografia ponta a ponta, IA de monitoramento e arquitetura Zero Trust.
+  </p>
+
+  <button class="btn-primary" onclick="goToDashboard()">
+    <span>Acessar Sistema</span>
+    <span class="btn-arrow">→</span>
+  </button>
+
+  <div class="home-stats">
+    <div class="stat-item">
+      <div class="stat-value" id="counter1">0</div>
+      <div class="stat-label">USUÁRIOS ATIVOS</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="counter2">0</div>
+      <div class="stat-label">CONEXÕES SEGURAS</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value">99.9%</div>
+      <div class="stat-label">UPTIME</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     DASHBOARD PAGE
+════════════════════════════════════════════════ -->
+<div id="dashboard" class="page hidden">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-brand">
+      <svg class="brand-icon" viewBox="0 0 32 32" fill="none">
+        <polygon points="16,2 30,9 30,23 16,30 2,23 2,9" stroke="#2ecc71" stroke-width="1.2" fill="rgba(46,204,113,0.05)"/>
+        <circle cx="16" cy="16" r="5" fill="#2ecc71"/>
+        <circle cx="16" cy="16" r="9" stroke="#2ecc71" stroke-width="0.8" fill="none" stroke-dasharray="3 2"/>
+      </svg>
+      <div class="brand-text">
+        <div class="brand-name">AR SENTINEL</div>
+        <div class="brand-sub">VISÃO BLINDADA v2.4</div>
+      </div>
+    </div>
+    <div class="sidebar-status">
+      <span class="badge-dot"></span>
+      <span>SISTEMA ONLINE</span>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">NAVEGAÇÃO</div>
+      <div class="nav-item active" onclick="showPanel('overview',this)">
+        <span class="nav-icon">⬡</span><span>Visão Geral</span>
+      </div>
+      <div class="nav-item" onclick="showPanel('flow',this)">
+        <span class="nav-icon">⇢</span><span>Fluxo do Sistema</span>
+      </div>
+      <div class="nav-item" onclick="showPanel('security',this)">
+        <span class="nav-icon">◈</span><span>Segurança</span>
+      </div>
+      <div class="nav-item" onclick="showPanel('ai',this)">
+        <span class="nav-icon">◉</span><span>IA de Monitoramento</span>
+      </div>
+      <div class="nav-item" onclick="showPanel('network',this)">
+        <span class="nav-icon">⋯</span><span>Rede</span>
+      </div>
+      <div class="nav-item" onclick="showPanel('logs',this)">
+        <span class="nav-icon">≡</span><span>Logs</span>
+      </div>
+      <div class="nav-section">SISTEMA</div>
+      <div class="nav-item" onclick="showPanel('settings',this)">
+        <span class="nav-icon">◧</span><span>Configurações</span>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      SESSION: 7F3A-92C1<br>
+      CLEARANCE: LEVEL-3
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main-area">
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">◈ VISÃO GERAL DO SISTEMA</div>
+      <div class="topbar-actions">
+        <div class="topbar-time" id="clock">--:--:--</div>
+        <div class="topbar-alert"><span class="badge-dot"></span>ZERO TRUST ATIVO</div>
+        <button class="btn-back" onclick="goToHome()">← HOME</button>
+      </div>
+    </div>
+
+    <div class="content-area">
+
+      <!-- OVERVIEW -->
+      <div id="panel-overview" class="panel active">
+        <div class="zero-trust-banner">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M10 2L18 6V11C18 15.4 14.4 19 10 19C5.6 19 2 15.4 2 11V6L10 2Z" stroke="#2ecc71" stroke-width="1.5" fill="rgba(46,204,113,0.1)"/>
+            <path d="M7 10L9.5 12.5L13 8" stroke="#2ecc71" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          Sistema operando em modo Zero Trust — toda requisição é autenticada, autorizada e criptografada
+        </div>
+
+        <div class="section-header">
+          <h2>STATUS OPERACIONAL</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="card-grid">
+          <div class="card">
+            <div class="card-label">STATUS DO SISTEMA</div>
+            <div style="margin-bottom:0.5rem"><span class="status-badge online"><span class="badge-dot"></span>ONLINE · SEGURO</span></div>
+            <div class="card-sub">Todos os módulos ativos</div>
+            <div class="card-icon">◈</div>
+          </div>
+          <div class="card">
+            <div class="card-label">USUÁRIOS ATIVOS</div>
+            <div class="card-value">1,248</div>
+            <div class="card-sub">↑ 12% vs ontem</div>
+            <div class="card-icon">⊙</div>
+          </div>
+          <div class="card">
+            <div class="card-label">CONEXÕES SEGURAS</div>
+            <div class="card-value">847</div>
+            <div class="card-sub">Tunnels mTLS ativos</div>
+            <div class="card-icon">⊞</div>
+          </div>
+          <div class="card">
+            <div class="card-label">AMEAÇAS BLOQUEADAS</div>
+            <div class="card-value" style="color:var(--red-alert)">23</div>
+            <div class="card-sub">Últimas 24h</div>
+            <div class="card-icon">⊗</div>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2>MÉTRICAS EM TEMPO REAL</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="card-grid card-grid-2">
+          <div class="card">
+            <div class="card-label">LATÊNCIA MÉDIA</div>
+            <div class="card-value">12<span style="font-size:0.9rem;color:var(--gray-text)"> ms</span></div>
+            <div class="card-sub">Gateway → IA → Destino</div>
+          </div>
+          <div class="card">
+            <div class="card-label">DADOS PROCESSADOS</div>
+            <div class="card-value">2.4<span style="font-size:0.9rem;color:var(--gray-text)"> TB</span></div>
+            <div class="card-sub">Hoje · Tudo criptografado</div>
+          </div>
+          <div class="card">
+            <div class="card-label">UPTIME DO SISTEMA</div>
+            <div class="card-value">99.9<span style="font-size:0.9rem;color:var(--gray-text)"> %</span></div>
+            <div class="card-sub">47 dias sem falhas</div>
+          </div>
+          <div class="card">
+            <div class="card-label">DISPOSITIVOS AR</div>
+            <div class="card-value">312</div>
+            <div class="card-sub">Certificados válidos</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FLOW -->
+      <div id="panel-flow" class="panel">
+        <div class="section-header">
+          <h2>FLUXO DE DADOS DO SISTEMA</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="flow-diagram">
+          <div class="flow-nodes">
+            <div class="flow-node">
+              <div class="flow-box">
+                <div class="flow-box-icon">👤</div>
+                <div class="flow-box-label">USUÁRIO</div>
+                <div class="flow-box-sub">Autenticado</div>
+              </div>
+            </div>
+            <div class="flow-arrow">
+              <div class="flow-arrow-line"></div>
+              <div class="arrow-head">▶</div>
+            </div>
+            <div class="flow-node">
+              <div class="flow-box">
+                <div class="flow-box-icon">🥽</div>
+                <div class="flow-box-label">ÓCULOS AR</div>
+                <div class="flow-box-sub">Certificado</div>
+              </div>
+            </div>
+            <div class="flow-arrow">
+              <div class="flow-arrow-line"></div>
+              <div class="arrow-head">▶</div>
+            </div>
+            <div class="flow-node">
+              <div class="flow-box">
+                <div class="flow-box-icon">🔐</div>
+                <div class="flow-box-label">GATEWAY</div>
+                <div class="flow-box-sub">mTLS+E2EE</div>
+              </div>
+            </div>
+            <div class="flow-arrow">
+              <div class="flow-arrow-line"></div>
+              <div class="arrow-head">▶</div>
+            </div>
+            <div class="flow-node">
+              <div class="flow-box">
+                <div class="flow-box-icon">🤖</div>
+                <div class="flow-box-label">IA</div>
+                <div class="flow-box-sub">Validação</div>
+              </div>
+            </div>
+            <div class="flow-arrow">
+              <div class="flow-arrow-line"></div>
+              <div class="arrow-head">▶</div>
+            </div>
+            <div class="flow-node">
+              <div class="flow-box">
+                <div class="flow-box-icon">🎯</div>
+                <div class="flow-box-label">DESTINO</div>
+                <div class="flow-box-sub">Seguro</div>
+              </div>
+            </div>
+          </div>
+          <div class="flow-desc">
+            Cada pacote de dados percorre um pipeline de segurança em 5 estágios: <strong>autenticação do usuário</strong> via token temporário, <strong>validação do dispositivo</strong> por certificado digital, <strong>criptografia end-to-end</strong> com túnel mTLS pelo gateway, <strong>análise em tempo real</strong> pela IA de monitoramento que filtra conteúdo sensível, e entrega ao <strong>destino autorizado</strong>. Nenhum dado trafega em texto claro.
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2>CAMADAS DE PROTEÇÃO</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="card-grid">
+          <div class="card">
+            <div class="card-label">CAMADA 1</div>
+            <div style="font-size:0.95rem;font-weight:600;color:var(--white-dim);margin-bottom:0.4rem">Autenticação</div>
+            <div class="card-sub">Token JWT temporário + biometria</div>
+          </div>
+          <div class="card">
+            <div class="card-label">CAMADA 2</div>
+            <div style="font-size:0.95rem;font-weight:600;color:var(--white-dim);margin-bottom:0.4rem">Criptografia</div>
+            <div class="card-sub">AES-256 + TLS 1.3</div>
+          </div>
+          <div class="card">
+            <div class="card-label">CAMADA 3</div>
+            <div style="font-size:0.95rem;font-weight:600;color:var(--white-dim);margin-bottom:0.4rem">Inspeção IA</div>
+            <div class="card-sub">Análise de conteúdo em tempo real</div>
+          </div>
+          <div class="card">
+            <div class="card-label">CAMADA 4</div>
+            <div style="font-size:0.95rem;font-weight:600;color:var(--white-dim);margin-bottom:0.4rem">Auditoria</div>
+            <div class="card-sub">Log imutável de cada acesso</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECURITY -->
+      <div id="panel-security" class="panel">
+        <div class="section-header">
+          <h2>PROTOCOLOS DE SEGURANÇA ATIVOS</h2>
+          <div class="section-line"></div>
+        </div>
+        <div class="grid-gap">
+          <div class="sec-card">
+            <div class="sec-icon">🛡️</div>
+            <div class="sec-info">
+              <div class="sec-name">Zero Trust Architecture</div>
+              <div class="sec-desc">Nenhuma requisição é confiável por padrão — tudo é verificado continuamente</div>
+            </div>
+            <div class="sec-status"><span class="status-badge online"><span class="badge-dot"></span>ATIVO</span></div>
+          </div>
+          <div class="sec-card">
+            <div class="sec-icon">🔒</div>
+            <div class="sec-info">
+              <div class="sec-name">Criptografia E2EE</div>
+              <div class="sec-desc">End-to-end encryption com AES-256-GCM em todos os dados transmitidos</div>
+            </div>
+            <div class="sec-status"><span class="status-badge online"><span class="badge-dot"></span>ATIVO</span></div>
+          </div>
+          <div class="sec-card">
+            <div class="sec-icon">🔗</div>
+            <div class="sec-info">
+              <div class="sec-name">Túnel mTLS</div>
+              <div class="sec-desc">Mutual TLS — autenticação bidirecional entre cliente e servidor via certificado</div>
+            </div>
+            <div class="sec-status"><span class="status-badge online"><span class="badge-dot"></span>ATIVO</span></div>
+          </div>
+          <div class="sec-card">
+            <div class="sec-icon">📋</div>
+            <div class="sec-info">
+              <div class="sec-name">Certificado Digital por Dispositivo</div>
+              <div class="sec-desc">Cada óculos AR possui certificado X.509 único emitido pela CA interna</div>
+            </div>
+            <div class="sec-status"><span class="status-badge online"><span class="badge-dot"></span>ATIVO</span></div>
+          </div>
+          <div class="sec-card">
+            <div class="sec-icon">⏱️</div>
+            <div class="sec-info">
+              <div class="sec-name">Token Temporário (JWT)</div>
+              <div class="sec-desc">Tokens de sessão com expiração automática em 15 minutos — rotação contínua</div>
+            </div>
+            <div class="sec-status"><span class="status-badge online"><span class="badge-dot"></span>ATIVO</span></div>
+          </div>
+          <div class="sec-card">
+            <div class="sec-icon">🔍</div>
+            <div class="sec-info">
+              <div class="sec-name">Deep Packet Inspection</div>
+              <div class="sec-desc">Inspeção de pacotes em camada 7 para detecção de ameaças avançadas</div>
+            </div>
+            <div class="sec-status"><span class="status-badge online"><span class="badge-dot"></span>ATIVO</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI -->
+      <div id="panel-ai" class="panel">
+        <div class="section-header">
+          <h2>IA DE MONITORAMENTO — DETECÇÕES RECENTES</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="card-grid card-grid-2 gap-lg">
+          <div class="card">
+            <div class="card-label">MODELO ATIVO</div>
+            <div style="font-size:0.95rem;font-weight:600;color:var(--green-main)">SentinelNet v3.2</div>
+            <div class="card-sub">Latência: 3ms · Precisão: 99.4%</div>
+          </div>
+          <div class="card">
+            <div class="card-label">EVENTOS PROCESSADOS</div>
+            <div class="card-value">48,291</div>
+            <div class="card-sub">Hoje · 0 falsos positivos críticos</div>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2>FEED DE ALERTAS</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="grid-gap" id="ai-feed">
+          <div class="ai-notification" style="animation-delay:0.05s">
+            <div class="ai-notif-icon">👤</div>
+            <div>
+              <div class="ai-notif-title">Rosto detectado → Blur aplicado</div>
+              <div class="ai-notif-detail">USER-2847 · Dispositivo AR-041 · Privacidade LGPD preservada</div>
+            </div>
+            <div class="ai-notif-time">14:23:07</div>
+          </div>
+          <div class="ai-notification blocked" style="animation-delay:0.1s">
+            <div class="ai-notif-icon">📄</div>
+            <div>
+              <div class="ai-notif-title">Documento sensível detectado → Bloqueado</div>
+              <div class="ai-notif-detail">Classificação: CONFIDENCIAL · Campo visual de AR-017 · Acesso negado</div>
+            </div>
+            <div class="ai-notif-time">14:21:44</div>
+          </div>
+          <div class="ai-notification warning" style="animation-delay:0.15s">
+            <div class="ai-notif-icon">🚫</div>
+            <div>
+              <div class="ai-notif-title">Área restrita detectada → Alerta gerado</div>
+              <div class="ai-notif-detail">Zona: Sala-Server-B · AR-009 aproximando limite · Segurança notificada</div>
+            </div>
+            <div class="ai-notif-time">14:19:02</div>
+          </div>
+          <div class="ai-notification" style="animation-delay:0.2s">
+            <div class="ai-notif-icon">👁️</div>
+            <div>
+              <div class="ai-notif-title">Placa de veículo → Anonimizada</div>
+              <div class="ai-notif-detail">AR-033 · Área externa · OCR bloqueado conforme política P-7</div>
+            </div>
+            <div class="ai-notif-time">14:17:31</div>
+          </div>
+          <div class="ai-notification blocked" style="animation-delay:0.25s">
+            <div class="ai-notif-icon">💳</div>
+            <div>
+              <div class="ai-notif-title">Dados financeiros detectados → Bloqueados</div>
+              <div class="ai-notif-detail">AR-028 · Padrão PAN (cartão) identificado · Transmissão interrompida</div>
+            </div>
+            <div class="ai-notif-time">14:15:18</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NETWORK -->
+      <div id="panel-network" class="panel">
+        <div class="section-header">
+          <h2>STATUS DA REDE</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="grid-gap gap-lg">
+          <div class="net-item">
+            <div class="net-indicator active"></div>
+            <div class="net-label">
+              <div style="font-size:0.9rem;font-weight:600;color:var(--white-dim)">Conexão via Internet Pública</div>
+              <div style="font-size:0.75rem;color:var(--gray-text)">WAN · ISP Tier-1 · 10 Gbps</div>
+            </div>
+            <div class="net-activity">
+              <div class="net-wave" id="wave1"></div>
+            </div>
+            <div class="net-value">ATIVA</div>
+          </div>
+          <div class="net-item">
+            <div class="net-indicator secure"></div>
+            <div class="net-label">
+              <div style="font-size:0.9rem;font-weight:600;color:var(--white-dim)">Túnel Seguro mTLS</div>
+              <div style="font-size:0.75rem;color:var(--gray-text)">847 conexões estabelecidas · TLS 1.3</div>
+            </div>
+            <div class="net-activity">
+              <div class="net-wave" id="wave2"></div>
+            </div>
+            <div class="net-value" style="color:var(--blue-info)">ATIVO</div>
+          </div>
+          <div class="net-item">
+            <div class="net-indicator encrypted"></div>
+            <div class="net-label">
+              <div style="font-size:0.9rem;font-weight:600;color:var(--white-dim)">Dados Criptografados</div>
+              <div style="font-size:0.75rem;color:var(--gray-text)">AES-256-GCM · 2.4TB processados hoje</div>
+            </div>
+            <div class="net-activity">
+              <div class="net-wave" id="wave3"></div>
+            </div>
+            <div class="net-value" style="color:var(--yellow-warn)">100%</div>
+          </div>
+          <div class="net-item">
+            <div class="net-indicator active"></div>
+            <div class="net-label">
+              <div style="font-size:0.9rem;font-weight:600;color:var(--white-dim)">Firewall Perimetral</div>
+              <div style="font-size:0.75rem;color:var(--gray-text)">23 ameaças bloqueadas · Modo agressivo</div>
+            </div>
+            <div class="net-activity">
+              <div class="net-wave" id="wave4"></div>
+            </div>
+            <div class="net-value">ATIVO</div>
+          </div>
+          <div class="net-item">
+            <div class="net-indicator active"></div>
+            <div class="net-label">
+              <div style="font-size:0.9rem;font-weight:600;color:var(--white-dim)">DNS Seguro (DoH)</div>
+              <div style="font-size:0.75rem;color:var(--gray-text)">DNS over HTTPS · Anti-spoofing ativo</div>
+            </div>
+            <div class="net-activity">
+              <div class="net-wave" id="wave5"></div>
+            </div>
+            <div class="net-value">ATIVO</div>
+          </div>
+        </div>
+
+        <div class="section-header" style="margin-top:1.5rem">
+          <h2>TRÁFEGO POR PROTOCOLO</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="card-grid">
+          <div class="card">
+            <div class="card-label">HTTPS/TLS</div>
+            <div class="card-value">72<span style="font-size:0.9rem;color:var(--gray-text)">%</span></div>
+            <div class="card-sub">Tráfego web criptografado</div>
+          </div>
+          <div class="card">
+            <div class="card-label">mTLS TUNNEL</div>
+            <div class="card-value">24<span style="font-size:0.9rem;color:var(--gray-text)">%</span></div>
+            <div class="card-sub">Dispositivos AR</div>
+          </div>
+          <div class="card">
+            <div class="card-label">OUTROS</div>
+            <div class="card-value">4<span style="font-size:0.9rem;color:var(--gray-text)">%</span></div>
+            <div class="card-sub">Inspecionado · Permitido</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOGS -->
+      <div id="panel-logs" class="panel">
+        <div class="section-header">
+          <h2>REGISTRO DE EVENTOS</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="log-container">
+          <div class="log-header">
+            <div class="log-header-title">AUDIT LOG · SISTEMA AR SENTINEL</div>
+            <div class="live-badge"><span class="badge-dot"></span>LIVE</div>
+          </div>
+          <div class="log-body" id="log-body">
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div id="panel-settings" class="panel">
+        <div class="section-header">
+          <h2>CONFIGURAÇÕES DO SISTEMA</h2>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-title">CONTROLE DE PERMISSÕES</div>
+          <div class="grid-gap">
+            <div class="permission-item">
+              <div>
+                <div class="perm-label">Acesso a Dados de Usuário</div>
+                <div class="perm-desc">Permite que módulos acessem dados de perfil dos usuários AR</div>
+              </div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="permission-item">
+              <div>
+                <div class="perm-label">Gravação de Sessão</div>
+                <div class="perm-desc">Armazenamento criptografado do campo visual para auditoria</div>
+              </div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="permission-item">
+              <div>
+                <div class="perm-label">Compartilhamento com Terceiros</div>
+                <div class="perm-desc">Integração com parceiros certificados via API segura</div>
+              </div>
+              <div class="toggle" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="permission-item">
+              <div>
+                <div class="perm-label">Telemetria de Diagnóstico</div>
+                <div class="perm-desc">Envio de métricas anonimizadas para melhoria do sistema</div>
+              </div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-title">NÍVEL DE SEGURANÇA</div>
+          <p style="font-size:0.85rem;color:var(--gray-text);margin-bottom:0.8rem">Define o rigor das políticas de acesso e inspeção de conteúdo</p>
+          <div class="sec-level">
+            <div class="level-btn" onclick="setLevel(this,'low')" data-level="low">BAIXO</div>
+            <div class="level-btn" onclick="setLevel(this,'med')" data-level="med">MÉDIO</div>
+            <div class="level-btn active-high" onclick="setLevel(this,'high')" data-level="high">ALTO</div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-title">MÓDULOS DO SISTEMA</div>
+          <div class="module-grid">
+            <div class="module-item">
+              <span>🤖</span>
+              <div>
+                <div class="module-name">IA Visual</div>
+                <div class="module-tag">ATIVO</div>
+              </div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="module-item">
+              <span>🔍</span>
+              <div>
+                <div class="module-name">DPI Engine</div>
+                <div class="module-tag">ATIVO</div>
+              </div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="module-item">
+              <span>📊</span>
+              <div>
+                <div class="module-name">Analytics</div>
+                <div class="module-tag">ATIVO</div>
+              </div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="module-item">
+              <span>🔔</span>
+              <div>
+                <div class="module-name">Alertas</div>
+                <div class="module-tag">ATIVO</div>
+              </div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="module-item">
+              <span>🗂️</span>
+              <div>
+                <div class="module-name">Backup</div>
+                <div class="module-tag">STANDBY</div>
+              </div>
+              <div class="toggle" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="module-item">
+              <span>🛰️</span>
+              <div>
+                <div class="module-name">Geo-Fence</div>
+                <div class="module-tag">BETA</div>
+              </div>
+              <div class="toggle" onclick="this.classList.toggle('on')"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content-area -->
+  </div><!-- /main-area -->
+</div><!-- /dashboard -->
+
+<script>
+// ─── NAVIGATION ──────────────────────────
+function goToDashboard() {
+  document.getElementById('home').classList.remove('active');
+  document.getElementById('home').classList.add('hidden');
+  document.getElementById('dashboard').classList.remove('hidden');
+  document.getElementById('dashboard').classList.add('active');
+  startClock();
+  buildLogs();
+  buildWaves();
+}
+
+function goToHome() {
+  document.getElementById('dashboard').classList.remove('active');
+  document.getElementById('dashboard').classList.add('hidden');
+  document.getElementById('home').classList.remove('hidden');
+  document.getElementById('home').classList.add('active');
+}
+
+// ─── PANEL SWITCHING ─────────────────────
+const panelTitles = {
+  overview: '⬡ VISÃO GERAL DO SISTEMA',
+  flow: '⇢ FLUXO DO SISTEMA',
+  security: '◈ SEGURANÇA',
+  ai: '◉ IA DE MONITORAMENTO',
+  network: '⋯ REDE',
+  logs: '≡ LOGS DO SISTEMA',
+  settings: '◧ CONFIGURAÇÕES',
+};
+
+function showPanel(id, navEl) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  navEl.classList.add('active');
+  document.getElementById('topbar-title').textContent = panelTitles[id];
+}
+
+// ─── CLOCK ───────────────────────────────
+function startClock() {
+  const tick = () => {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('pt-BR');
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+// ─── COUNTER ANIMATION ───────────────────
+function animateCounter(id, target, suffix='') {
+  let val = 0; const step = Math.ceil(target / 60);
+  const el = document.getElementById(id);
+  const t = setInterval(() => {
+    val = Math.min(val + step, target);
+    el.textContent = val.toLocaleString('pt-BR') + suffix;
+    if (val >= target) clearInterval(t);
+  }, 20);
+}
+animateCounter('counter1', 1248);
+animateCounter('counter2', 847);
+
+// ─── LOGS ────────────────────────────────
+const logEvents = [
+  { time:'14:23:07', level:'AUTH', msg:'Usuário AR-041 autenticado com sucesso', src:'AUTH-SVC', cls:'auth' },
+  { time:'14:23:05', level:'INFO', msg:'Token JWT emitido · Expiração: 15min', src:'TOKEN-MGR', cls:'info' },
+  { time:'14:23:04', level:'INFO', msg:'Certificado de dispositivo validado', src:'PKI-SVC', cls:'info' },
+  { time:'14:22:58', level:'INFO', msg:'Túnel mTLS estabelecido com AR-041', src:'GATEWAY', cls:'info' },
+  { time:'14:22:57', level:'INFO', msg:'Requisição enviada para IA de validação', src:'DISPATCHER', cls:'info' },
+  { time:'14:22:57', level:'INFO', msg:'IA validou conteúdo — sem ameaças', src:'AI-ENGINE', cls:'info' },
+  { time:'14:22:56', level:'INFO', msg:'Acesso liberado para recurso /api/scene', src:'POLICY-ENG', cls:'info' },
+  { time:'14:21:44', level:'WARN', msg:'Documento CONFIDENCIAL bloqueado por policy', src:'AI-ENGINE', cls:'warn' },
+  { time:'14:21:43', level:'AUTH', msg:'Usuário AR-017 autenticado com sucesso', src:'AUTH-SVC', cls:'auth' },
+  { time:'14:21:30', level:'INFO', msg:'Sessão AR-033 renovada automaticamente', src:'SESSION-MGR', cls:'info' },
+  { time:'14:20:10', level:'INFO', msg:'Backup de logs enviado para storage seguro', src:'LOG-SVC', cls:'info' },
+  { time:'14:19:02', level:'WARN', msg:'Alerta de área restrita — AR-009', src:'GEO-FENCE', cls:'warn' },
+  { time:'14:18:45', level:'INFO', msg:'Política de segurança aplicada: ALTO', src:'POLICY-ENG', cls:'info' },
+  { time:'14:17:31', level:'INFO', msg:'OCR bloqueado — placa anonimizada AR-033', src:'AI-ENGINE', cls:'info' },
+  { time:'14:16:00', level:'AUTH', msg:'Usuário AR-009 autenticado com sucesso', src:'AUTH-SVC', cls:'auth' },
+];
+
+function buildLogs() {
+  const body = document.getElementById('log-body');
+  logEvents.forEach((e, i) => {
+    const div = document.createElement('div');
+    div.className = 'log-entry';
+    div.style.animationDelay = (i * 0.04) + 's';
+    div.innerHTML = `
+      <span class="log-time">${e.time}</span>
+      <span class="log-level ${e.cls}">[${e.level}]</span>
+      <span class="log-msg">${e.msg}</span>
+      <span class="log-source">${e.src}</span>`;
+    body.appendChild(div);
+  });
+  // live new log every 4s
+  setInterval(() => {
+    const newEntry = document.createElement('div');
+    newEntry.className = 'log-entry';
+    const now = new Date().toLocaleTimeString('pt-BR');
+    const msgs = [
+      {l:'INFO',m:'Heartbeat AR device verificado',s:'HEALTH-CHK',c:'info'},
+      {l:'AUTH',m:'Token renovado para AR-041',s:'TOKEN-MGR',c:'auth'},
+      {l:'INFO',m:'IA processou frame sem alertas',s:'AI-ENGINE',c:'info'},
+      {l:'INFO',m:'Requisição validada e encaminhada',s:'GATEWAY',c:'info'},
+    ];
+    const pick = msgs[Math.floor(Math.random() * msgs.length)];
+    newEntry.innerHTML = `
+      <span class="log-time">${now}</span>
+      <span class="log-level ${pick.c}">[${pick.l}]</span>
+      <span class="log-msg">${pick.m}</span>
+      <span class="log-source">${pick.s}</span>`;
+    body.insertBefore(newEntry, body.firstChild);
+    if (body.children.length > 30) body.removeChild(body.lastChild);
+  }, 4000);
+}
+
+// ─── NETWORK WAVES ───────────────────────
+function buildWaves() {
+  ['wave1','wave2','wave3','wave4','wave5'].forEach((id, wi) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    for (let i = 0; i < 12; i++) {
+      const bar = document.createElement('div');
+      bar.className = 'net-bar';
+      const h = 4 + Math.random() * 16;
+      bar.style.height = h + 'px';
+      bar.style.animationDelay = (i * 0.12) + 's';
+      bar.style.animationDuration = (0.8 + Math.random() * 0.6) + 's';
+      el.appendChild(bar);
+    }
+  });
+  // Animate bars
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes barWave {
+      0%,100% { height: 4px; }
+      50% { height: var(--h, 16px); }
+    }
+    .net-bar { animation: barWave 1s ease-in-out infinite; }
+  `;
+  document.head.appendChild(style);
+  // randomize heights
+  document.querySelectorAll('.net-bar').forEach(b => {
+    const h = 4 + Math.random() * 18;
+    b.style.setProperty('--h', h + 'px');
+    b.style.animationDuration = (0.6 + Math.random() * 0.8) + 's';
+    b.style.animationDelay = (Math.random() * 0.5) + 's';
+  });
+}
+
+// ─── SECURITY LEVEL ──────────────────────
+function setLevel(btn, level) {
+  document.querySelectorAll('.level-btn').forEach(b => {
+    b.className = 'level-btn';
+  });
+  btn.classList.add('active-' + (level === 'low' ? 'low' : level === 'med' ? 'med' : 'high'));
+}
+</script>
+</body>
+</html>
